@@ -1,0 +1,6 @@
+backup/*
+temp/*
+php.ini
+.ftpquota
+.user.ini
+logs
