@@ -924,55 +924,6 @@ $('#studentRankModal').modal({
     }
 </script>
 
-<script type="text/javascript">
-    // Inline Publish Exam / Publish Result toggles.
-    $(document).on('change', '.js-exam-status-toggle', function () {
-        var $toggle = $(this);
-        var previousValue = !$toggle.prop('checked');
-        var newValue = $toggle.prop('checked') ? 1 : 0;
-        var examId = parseInt($toggle.data('exam-id'), 10);
-        var field = $toggle.data('field');
-
-        if (!examId || $.inArray(field, ['is_active', 'is_publish']) === -1) {
-            $toggle.prop('checked', previousValue);
-            errorMsg('Invalid exam status request.');
-            return;
-        }
-
-        $.ajax({
-            type: 'POST',
-            url: base_url + 'admin/examgroup/updateExamPublishStatus',
-            dataType: 'JSON',
-            data: {
-                exam_id: examId,
-                field: field,
-                value: newValue
-            },
-            beforeSend: function () {
-                $toggle.prop('disabled', true);
-                $toggle.closest('td').addClass('exam-status-saving');
-            },
-            success: function (response) {
-                if (response && response.status == 1) {
-                    $toggle.prop('checked', parseInt(response.value, 10) === 1);
-                    successMsg(response.message);
-                } else {
-                    $toggle.prop('checked', previousValue);
-                    errorMsg((response && response.message) ? response.message : 'Unable to update exam status.');
-                }
-            },
-            error: function (xhr) {
-                $toggle.prop('checked', previousValue);
-                console.error('Exam status update failed:', xhr.status, xhr.responseText);
-                errorMsg('Unable to update status. Please try again.');
-            },
-            complete: function () {
-                $toggle.prop('disabled', false);
-                $toggle.closest('td').removeClass('exam-status-saving');
-            }
-        });
-    });
-</script>
 
 
 <script>
