@@ -1087,7 +1087,6 @@ class Examresult extends Admin_Controller
             );
             $array = array('status' => 0, 'error' => $msg);
         } else {
-            echo "<pre/>";
             $exam_id         = $this->input->post('exam_id');
             $students        = $this->input->post('check');
             $exam            = $this->examgroup_model->getExamByID($exam_id);
@@ -1095,13 +1094,11 @@ class Examresult extends Admin_Controller
             $students_result = array();
             if (!empty($students)) {
                 foreach ($students as $student_key => $student_value) {
-                    print_r($student_value);
-                    exit();
                     $students_result[] = $this->examresult_model->getStudentExamResult($exam_id, $student_value);
                 }
             }
-            print_r($students_result);
-            exit();
+            echo json_encode(array('status' => 1, 'result' => $students_result));
+            return;
         }
         echo json_encode($array);
     }

@@ -584,6 +584,10 @@ class Examgroup extends Admin_Controller
             'use_exam_roll_no' => $this->input->post('use_exam_roll_no'),
         );
 
+        if ($class_id > 0) {
+            $postarray['class_id'] = $class_id;
+        }
+
         $passing_percentage = $this->input->post('passing_percentage');
         if (isset($passing_percentage)) {
             $postarray['passing_percentage'] = $passing_percentage;

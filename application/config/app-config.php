@@ -34,6 +34,7 @@ $config['exam_type'] = array(
     // 'remark_based_pre_primary' => 'Remark Based Grading (Pre-Primary)',
     'activity_based_class_1_2' => 'Activity-Based Assessment with A, B, C Grades (Class 1–2)',
     'marks_grades_remarks_class_3_5' => 'Subject-wise Marks, Grades & Performance Remarks (Class 3–5)',
+    'subject_marks_grades_remarks_class_3_5' => 'Subject-wise Marks, Grades & Performance Remarks (Class 3–5) – Subject',
     'pre_secondary_marksheet' => 'Pre-Secondary Examination Marksheet',
     'secondary_marksheet_percentage' => 'Secondary Examination Marksheet (Percentage)',
     'secondary_marksheet_gpa' => 'Secondary Examination Marksheet (GPA)',

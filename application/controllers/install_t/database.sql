@@ -1000,6 +1000,7 @@ CREATE TABLE `exam_groups` (
 CREATE TABLE `exam_group_class_batch_exams` (
   `id` int NOT NULL,
   `exam` varchar(250) DEFAULT NULL,
+  `class_id` int DEFAULT NULL,
   `passing_percentage` decimal(10,2) DEFAULT NULL,
   `session_id` int NOT NULL,
   `date_from` date DEFAULT NULL,
@@ -5981,7 +5982,8 @@ ALTER TABLE `exam_groups`
 ALTER TABLE `exam_group_class_batch_exams`
   ADD PRIMARY KEY (`id`),
   ADD KEY `exam_group_id` (`exam_group_id`),
-  ADD KEY `exam_group_class_batch_exams_ibfk_2` (`session_id`);
+  ADD KEY `exam_group_class_batch_exams_ibfk_2` (`session_id`),
+  ADD KEY `idx_exam_group_class_batch_exams_class_id` (`class_id`);
 
 --
 -- Indexes for table `exam_group_class_batch_exam_students`
@@ -8424,7 +8426,8 @@ ALTER TABLE `exams`
 --
 ALTER TABLE `exam_group_class_batch_exams`
   ADD CONSTRAINT `exam_group_class_batch_exams_ibfk_1` FOREIGN KEY (`exam_group_id`) REFERENCES `exam_groups` (`id`) ON DELETE CASCADE,
-  ADD CONSTRAINT `exam_group_class_batch_exams_ibfk_2` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE;
+  ADD CONSTRAINT `exam_group_class_batch_exams_ibfk_2` FOREIGN KEY (`session_id`) REFERENCES `sessions` (`id`) ON DELETE CASCADE,
+  ADD CONSTRAINT `exam_group_class_batch_exams_class_id_fk` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE SET NULL;
 
 --
 -- Constraints for table `exam_group_class_batch_exam_students`

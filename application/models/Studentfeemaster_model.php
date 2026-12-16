@@ -586,7 +586,13 @@ class Studentfeemaster_model extends MY_Model
 
     {
 
-        $sql    = "SELECT `student_fees_master`.*,fee_groups.name FROM `student_fees_master` INNER JOIN fee_session_groups on student_fees_master.fee_session_group_id=fee_session_groups.id INNER JOIN fee_groups on fee_groups.id=fee_session_groups.fee_groups_id  WHERE `student_session_id` = " . $student_session_id . " ORDER BY `student_fees_master`.`id`";
+        $student_session_id = (int) $student_session_id;
+
+        if ($student_session_id <= 0) {
+            return array();
+        }
+
+        $sql = "SELECT `student_fees_master`.*,fee_groups.name FROM `student_fees_master` INNER JOIN fee_session_groups on student_fees_master.fee_session_group_id=fee_session_groups.id INNER JOIN fee_groups on fee_groups.id=fee_session_groups.fee_groups_id WHERE `student_session_id` = " . $this->db->escape($student_session_id) . " ORDER BY `student_fees_master`.`id`";
 
         $query  = $this->db->query($sql);
 
