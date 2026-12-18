@@ -984,6 +984,7 @@ CREATE TABLE `exams` (
 CREATE TABLE `exam_groups` (
   `id` int NOT NULL,
   `name` varchar(250) DEFAULT NULL,
+  `class_id` int DEFAULT NULL,
   `exam_type` varchar(250) DEFAULT NULL,
   `description` text,
   `is_active` int DEFAULT '1',

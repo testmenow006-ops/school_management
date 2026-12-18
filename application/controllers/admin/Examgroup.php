@@ -153,7 +153,8 @@ class Examgroup extends Admin_Controller
         $this->session->set_userdata('sub_menu', 'Examinations/examgroup');
         $allowed_types    = $this->getAllowedExamTypes();
         $data['examType'] = $allowed_types;
-        $this->form_validation->set_rules('name', $this->lang->line('name'), 'trim|required|xss_clean');
+        $data['classlist'] = $this->class_model->get();
+        $this->form_validation->set_rules('class_id', $this->lang->line('class'), 'trim|required|integer|xss_clean');
         $this->form_validation->set_rules('exam_type', $this->lang->line('exam_type'), 'trim|required|xss_clean');
         if ($this->form_validation->run() == false) {
         } else {
@@ -161,16 +162,33 @@ class Examgroup extends Admin_Controller
             if (!array_key_exists($posted_type, $allowed_types)) {
                 $data['error_message'] = $this->lang->line('invalid_input');
             } else {
-                $is_active = 0;
-                $data = array(
-                    'name'        => $this->input->post('name'),
-                    'exam_type'   => $posted_type,
-                    'is_active'   => $is_active,
-                    'description' => $this->input->post('description'),
-                );
-                $insert_id = $this->examgroup_model->add($data);
-                $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">' . $this->lang->line('success_message') . '</div>');
-                redirect('admin/examgroup/index');
+                $class_id  = (int) $this->input->post('class_id');
+                $class_row = $this->db->select('id, class')->where('id', $class_id)->get('classes')->row();
+                if (empty($class_row)) {
+                    $data['error_message'] = $this->lang->line('invalid_input');
+                } else {
+                    $existing_group = $this->db
+                        ->where('class_id', (int) $class_row->id)
+                        ->order_by('id', 'asc')
+                        ->get('exam_groups')
+                        ->row();
+                    $group_data = array(
+                        'name'        => $class_row->class,
+                        'class_id'    => (int) $class_row->id,
+                        'exam_type'   => $posted_type,
+                        'description' => $this->input->post('description'),
+                    );
+                    if (!empty($existing_group)) {
+                        $group_data['id'] = (int) $existing_group->id;
+                        $message = $this->lang->line('update_message');
+                    } else {
+                        $group_data['is_active'] = 0;
+                        $message = $this->lang->line('success_message');
+                    }
+                    $this->examgroup_model->add($group_data);
+                    $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">' . $message . '</div>');
+                    redirect('admin/examgroup/index');
+                }
             }
         }
         $examgroup_result      = $this->examgroup_model->get();
@@ -183,7 +201,8 @@ class Examgroup extends Admin_Controller
     public function getExamByExamgroup()
     {
         $exam_group_id = $this->input->post('exam_group_id');
-        $data          = $this->examgroup_model->getExamByExamGroup($exam_group_id, true);
+        $include_all   = ($this->input->post('include_all') === '1');
+        $data          = $this->examgroup_model->getExamByExamGroup($exam_group_id, !$include_all);
         echo json_encode($data);
     }
 
@@ -281,11 +300,12 @@ class Examgroup extends Admin_Controller
         $data['id']            = $id;
         $examgroup             = $this->examgroup_model->get($id);
         $data['examgroup']     = $examgroup;
+        $data['classlist']     = $this->class_model->get();
         $allowed_types         = $this->getAllowedExamTypes();
         $data['examType']      = $allowed_types;
         $examgroup_result      = $this->examgroup_model->get();
         $data['examgrouplist'] = $examgroup_result;
-        $this->form_validation->set_rules('name', $this->lang->line('name'), 'trim|required|xss_clean');
+        $this->form_validation->set_rules('class_id', $this->lang->line('class'), 'trim|required|integer|xss_clean');
         $this->form_validation->set_rules('exam_type', $this->lang->line('exam_type'), 'trim|required|xss_clean');
         if ($this->form_validation->run() == false) {
             $this->load->view('layout/header', $data);
@@ -300,15 +320,35 @@ class Examgroup extends Admin_Controller
                 $this->load->view('layout/footer', $data);
                 return;
             }
-            $is_active = 0;
-            $data = array(
-                'id'          => $this->input->post('id'),
-                'name'        => $this->input->post('name'),
+            $class_id  = (int) $this->input->post('class_id');
+            $class_row = $this->db->select('id, class')->where('id', $class_id)->get('classes')->row();
+            if (empty($class_row)) {
+                $data['error_message'] = $this->lang->line('invalid_input');
+                $this->load->view('layout/header', $data);
+                $this->load->view('admin/examgroup/examgroupEdit', $data);
+                $this->load->view('layout/footer', $data);
+                return;
+            }
+            $duplicate_group = $this->db
+                ->where('class_id', (int) $class_row->id)
+                ->where('id !=', (int) $id)
+                ->get('exam_groups')
+                ->row();
+            if (!empty($duplicate_group)) {
+                $data['error_message'] = 'This class already has an exam group.';
+                $this->load->view('layout/header', $data);
+                $this->load->view('admin/examgroup/examgroupEdit', $data);
+                $this->load->view('layout/footer', $data);
+                return;
+            }
+            $update_data = array(
+                'id'          => (int) $id,
+                'name'        => $class_row->class,
+                'class_id'    => (int) $class_row->id,
                 'exam_type'   => $posted_type,
-                'is_active'   => $is_active,
                 'description' => $this->input->post('description'),
             );
-            $insert_id = $this->examgroup_model->add($data);
+            $this->examgroup_model->add($update_data);
             $this->session->set_flashdata('msg', '<div class="alert alert-success text-left">' . $this->lang->line('update_message') . '</div>');
             redirect('admin/examgroup/index');
         }
@@ -427,11 +467,25 @@ class Examgroup extends Admin_Controller
             $array = array('status' => 0, 'error' => $msg);
             echo json_encode($array);
         } else {
-            $class_id   = $this->input->post('class_id');
-            $section_id = $this->input->post('section_id');
+            $class_id   = (int) $this->input->post('class_id');
+            $section_id = (int) $this->input->post('section_id');
+            $exam_id    = (int) $this->input->post('exam_id');
+            $exam       = $this->examgroup_model->getExamByID($exam_id);
+            $expected_class_id = !empty($exam) ? (int) ($exam->class_id ?? 0) : 0;
+            if ($expected_class_id <= 0 && !empty($exam) && !empty($exam->exam_group_id)) {
+                $exam_group = $this->examgroup_model->get((int) $exam->exam_group_id);
+                $expected_class_id = !empty($exam_group) ? (int) ($exam_group->class_id ?? 0) : 0;
+            }
+            if ($expected_class_id > 0 && $class_id !== $expected_class_id) {
+                $array = array('status' => 0, 'error' => array(
+                    'class_id' => 'Select the class assigned to this exam.'
+                ));
+                echo json_encode($array);
+                return;
+            }
             $data['class_id']   = $this->input->post('class_id');
             $data['section_id'] = $this->input->post('section_id');
-            $data['exam_id']    = $this->input->post('exam_id');
+            $data['exam_id']    = $exam_id;
             $resultlist         = $this->examstudent_model->searchExamStudents($data['class_id'], $data['section_id'], $data['exam_id']);
             $data['resultlist'] = $resultlist;
             $student_exam_page  = $this->load->view('admin/examgroup/_partialexamstudent', $data, true);
@@ -531,11 +585,18 @@ class Examgroup extends Admin_Controller
             }
         }
 
-        // Duplicate Class validation within the same Exam Group + Session
+        // Duplicate exam-name validation within the same Exam Group + Session
         $exam_group_id = (int) $this->input->post('exam_group_id');
-        $target_exam_name = (!empty($class_row) && isset($class_row->class))
-            ? trim((string) $class_row->class)
-            : trim((string) $this->input->post('exam'));
+        $exam_group = $exam_group_id > 0 ? $this->examgroup_model->get($exam_group_id) : null;
+        if (!empty($exam_group) && !empty($exam_group->class_id)) {
+            $group_class_id = (int) $exam_group->class_id;
+            if ($class_id <= 0) {
+                $validation_error['class_id'] = $this->lang->line('the_class_field_is_required') ?: 'The Class field is required.';
+            } elseif ($class_id !== $group_class_id) {
+                $validation_error['class_id'] = 'The selected class does not match this exam group.';
+            }
+        }
+        $target_exam_name = trim((string) $this->input->post('exam'));
 
         if (empty($validation_error['class_id']) && empty($validation_error['session_id']) && $exam_group_id > 0 && $session_id > 0 && $target_exam_name !== '') {
             $should_check_duplicate = true;
@@ -545,7 +606,7 @@ class Examgroup extends Admin_Controller
                     && strtolower(trim((string) $existing_exam->exam)) === strtolower($target_exam_name)
                     && (int) $existing_exam->session_id === $session_id
                 ) {
-                    // Class and Session unchanged during edit: allow saving (including legacy duplicates)
+                    // Exam name and Session unchanged during edit: allow saving (including legacy duplicates)
                     $should_check_duplicate = false;
                 }
             }
@@ -559,7 +620,7 @@ class Examgroup extends Admin_Controller
                     $this->db->where('id !=', $exam_id);
                 }
                 if ($this->db->count_all_results() > 0) {
-                    $validation_error['class_id'] = 'This class is already assigned to this exam group for the selected session.';
+                    $validation_error['exam'] = 'An exam with this name already exists in this exam group for the selected session.';
                 }
             }
         }
@@ -808,6 +869,7 @@ class Examgroup extends Admin_Controller
     {
         $examgroup_id     = $this->input->post('examgroup_id');
         $data['examList'] = $this->examgroup_model->getExamByExamGroup($examgroup_id);
+        $data['examgroup'] = $this->examgroup_model->get($examgroup_id);
         $data['exam_page'] = $this->load->view('admin/examgroup/_partialexamList', $data, true);
         echo json_encode($data);
     }
@@ -837,14 +899,29 @@ class Examgroup extends Admin_Controller
     }
 
     /**
-     * Return Classes not yet assigned to the given Exam Group and Session.
-     * In Edit mode ($exam_id > 0), excludes the current exam row so its Class remains selectable.
+     * Return the class bound to an exam group, or legacy classes not yet assigned
+     * to that group/session when the group has no class_id.
      */
     public function getAvailableClasses()
     {
         $exam_group_id = (int) $this->input->post('exam_group_id');
         $session_id    = (int) $this->input->post('session_id');
         $exam_id       = (int) $this->input->post('exam_id');
+
+        $exam_group = $exam_group_id > 0 ? $this->examgroup_model->get($exam_group_id) : null;
+        if (!empty($exam_group) && !empty($exam_group->class_id)) {
+            $class_row = $this->db->select('id, class')->where('id', (int) $exam_group->class_id)->get('classes')->row();
+            $available = empty($class_row) ? array() : array(array(
+                'id'    => (int) $class_row->id,
+                'class' => $class_row->class,
+            ));
+
+            echo json_encode(array(
+                'status'  => 1,
+                'classes' => $available,
+            ));
+            return;
+        }
 
         $all_classes = $this->class_model->get();
         if (!is_array($all_classes)) {

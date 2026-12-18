@@ -26,9 +26,14 @@ if (isset($error_message)) {
                                 <?php echo $this->customlib->getCSRF(); ?>
                                 <input type="hidden" name="id" value="<?php echo set_value('id', $examgroup->id); ?>">
                                 <div class="form-group">
-                                    <label for="exampleInputEmail1"><?php echo $this->lang->line('name'); ?></label> <small class="req">*</small>
-                                    <input id="name" name="name" placeholder="" type="text" class="form-control"  value="<?php echo set_value('name', $examgroup->name); ?>" />
-                                    <span class="text-danger"><?php echo form_error('name'); ?></span>
+                                    <label for="class_id"><?php echo $this->lang->line('class'); ?></label> <small class="req">*</small>
+                                    <select id="class_id" name="class_id" class="form-control">
+                                        <option value=""><?php echo $this->lang->line('select'); ?></option>
+                                        <?php foreach ($classlist as $class) { ?>
+                                            <option value="<?php echo $class['id']; ?>" <?php echo set_select('class_id', $class['id'], ((int) set_value('class_id', $examgroup->class_id) === (int) $class['id'])); ?>><?php echo $class['class']; ?></option>
+                                        <?php } ?>
+                                    </select>
+                                    <span class="text-danger"><?php echo form_error('class_id'); ?></span>
                                 </div>
                                 <div class="form-group">
                                     <label for="exampleInputEmail1"><?php echo $this->lang->line('exam_type'); ?></label> <small class="req">*</small>
@@ -78,7 +83,7 @@ if ($this->rbac->hasPrivilege('exam_group', 'can_edit')) {
                             <table class="table table-hover table-striped table-bordered example"  data-export-title="<?php echo $this->lang->line('exam_group_list');?>">
                                 <thead>
                                     <tr>
-                                        <th><?php echo $this->lang->line('name'); ?></th>
+                                        <th><?php echo $this->lang->line('class'); ?></th>
                                         <th><?php echo $this->lang->line('no_of_exams') ?></th>
                                         <th><?php echo $this->lang->line('exam_type'); ?></th>
                                         <th class="text-right noExport"><?php echo $this->lang->line('action'); ?></th>

@@ -24,7 +24,7 @@
                                         foreach ($examgrouplist as $ex_group_key => $ex_group_value) {
                                             $grpType = strtolower((string) ($ex_group_value->exam_type ?? ''));
                                             ?>
-                                            <option value="<?php echo $ex_group_value->id ?>" data-exam-type="<?php echo htmlspecialchars($grpType, ENT_QUOTES, 'UTF-8'); ?>" <?php
+                                            <option value="<?php echo $ex_group_value->id ?>" data-exam-type="<?php echo htmlspecialchars($grpType, ENT_QUOTES, 'UTF-8'); ?>" data-class-id="<?php echo (int) ($ex_group_value->class_id ?? 0); ?>" data-class-name="<?php echo htmlspecialchars((string) $ex_group_value->name, ENT_QUOTES, 'UTF-8'); ?>" <?php
                                             if (set_value('exam_group_id') == $ex_group_value->id) {
                                                 echo "selected=selected";
                                             }
@@ -74,20 +74,17 @@
                             <div class="col-sm-6 col-lg-2 col-md-4">
                                 <div class="form-group">   
                                     <label><?php echo $this->lang->line('class'); ?></label><small class="req"> *</small>
-                                    <select id="class_id" name="class_id" class="form-control" >
+                                    <select id="class_id" class="form-control" disabled="disabled">
                                         <option value=""><?php echo $this->lang->line('select'); ?></option>
                                         <?php
                                         foreach ($classlist as $class) {
                                             ?>
-                                            <option value="<?php echo $class['id'] ?>" <?php
-                                            if (set_value('class_id') == $class['id']) {
-                                                echo "selected=selected";
-                                            }
-                                            ?>><?php echo $class['class'] ?></option>
+                                            <option value="<?php echo (int) $class['id'] ?>"><?php echo htmlspecialchars((string) $class['class'], ENT_QUOTES, 'UTF-8'); ?></option>
                                             <?php
                                         }
                                         ?>
                                     </select>
+                                    <input type="hidden" id="class_id_submit" name="class_id" value="<?php echo htmlspecialchars((string) set_value('class_id'), ENT_QUOTES, 'UTF-8'); ?>">
                                     <span class="text-danger"><?php echo form_error('class_id'); ?></span>
                                 </div>  
                             </div>
@@ -306,14 +303,33 @@
 });
     });
     var date_format = '<?php echo $result = strtr($this->customlib->getSchoolDateFormat(), ['d' => 'dd', 'm' => 'mm', 'Y' => 'yyyy']) ?>';
-    var class_id = '<?php echo set_value('class_id') ?>';
-    var section_id = '<?php echo set_value('section_id') ?>';
-    var session_id = '<?php echo $activeSessionId ?>';
-    var exam_group_id = '<?php echo set_value('exam_group_id') ?>';
-    var exam_id = '<?php echo set_value('exam_id') ?>';
-    var posted_marksheet_id = '<?php echo set_value('marksheet') ?>';
-    var suppressExamAutoTemplate = false;
+    var class_id = '';
+    var section_id = <?php echo json_encode((string) set_value('section_id')); ?>;
+    var session_id = <?php echo json_encode((string) $activeSessionId); ?>;
+    var exam_group_id = <?php echo json_encode((string) set_value('exam_group_id')); ?>;
+    var exam_id = <?php echo json_encode((string) set_value('exam_id')); ?>;
+    var posted_marksheet_id = <?php echo json_encode((string) set_value('marksheet')); ?>;
     var hiddenPrePrimaryOptions = [];
+
+    function selectClassForExamGroup() {
+        var $groupOption = $('#exam_group_id option:selected');
+        var selectedClassId = String($groupOption.data('class-id') || '');
+        var groupClassName = $.trim(String($groupOption.data('class-name') || '')).toLowerCase();
+        var $classSelect = $('#class_id');
+
+        if (!selectedClassId && groupClassName) {
+            $classSelect.find('option').each(function() {
+                if ($(this).val() !== '' && $.trim($(this).text()).toLowerCase() === groupClassName) {
+                    selectedClassId = String($(this).val());
+                    return false;
+                }
+            });
+        }
+
+        $classSelect.val(selectedClassId).prop('disabled', true);
+        $('#class_id_submit').val(selectedClassId);
+        return selectedClassId;
+    }
 
     function isSchoolGradingExamType(examGroupId) {
         if (!examGroupId) return false;
@@ -370,22 +386,24 @@
         filterPrePrimaryTemplate();
     });
 
+    class_id = selectClassForExamGroup();
     getSectionByClass(class_id, section_id);
     getExamByExamgroup(exam_group_id, exam_id);
 
     $(document).on('change', '#exam_group_id', function (e) {
         $('#exam_id').html("");
         var exam_group_id = $(this).val();
-        suppressExamAutoTemplate = false;
+        class_id = selectClassForExamGroup();
+        section_id = '';
+        $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
+        if (class_id) {
+            getSectionByClass(class_id, '');
+        }
         filterPrePrimaryTemplate();
         getExamByExamgroup(exam_group_id, 0);
     });
 
     $(document).on('change', '#exam_id', function (e) {
-        if (suppressExamAutoTemplate) {
-            suppressExamAutoTemplate = false;
-            return;
-        }
         var selectedOption = $(this).find('option:selected');
         var savedTemplate  = selectedOption.attr('data-marksheet-id');
         if (savedTemplate !== undefined && savedTemplate !== null && String(savedTemplate) !== '') {
@@ -399,6 +417,7 @@
     $(document).on('change', '#class_id', function (e) {
         $('#section_id').html("");
         var class_id = $(this).val();
+        $('#class_id_submit').val(class_id);
         getSectionByClass(class_id, 0);
     });
 
@@ -441,7 +460,7 @@
             $.ajax({
                 type: "POST",
                 url: base_url + "admin/examgroup/getExamByExamgroup",
-                data: {'exam_group_id': exam_group_id},
+                data: {'exam_group_id': exam_group_id, 'include_all': '1'},
                 dataType: "json",
                 beforeSend: function () {
                     $('#exam_id').addClass('dropdownloading');
@@ -458,14 +477,13 @@
                     });
                     $('#exam_id').append(div_data);
 
-                    if (posted_marksheet_id) {
-                        suppressExamAutoTemplate = true;
-                        var $marksheet = $('#marksheet');
-                        if ($marksheet.find('option[value="' + String(posted_marksheet_id) + '"]').length > 0) {
-                            $marksheet.val(String(posted_marksheet_id)).trigger('change');
-                        }
+                    var $marksheet = $('#marksheet');
+                    var examTemplateId = $('#exam_id option:selected').attr('data-marksheet-id');
+                    if (examTemplateId && $marksheet.find('option[value="' + String(examTemplateId) + '"]').length > 0) {
+                        $marksheet.val(String(examTemplateId)).trigger('change');
+                    } else if (posted_marksheet_id && $marksheet.find('option[value="' + String(posted_marksheet_id) + '"]').length > 0) {
+                        $marksheet.val(String(posted_marksheet_id)).trigger('change');
                     }
-
                     $('#exam_id').trigger('change');
                 },
                 complete: function () {

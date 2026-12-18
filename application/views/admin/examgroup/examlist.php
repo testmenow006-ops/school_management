@@ -151,9 +151,8 @@
                         <div class="modal-body">
                             <input type="hidden" name="exam_id" value="0">
                             <input type="hidden" name="exam_type" value="<?php echo $examgroup->exam_type; ?>">
-                            <input type="hidden" id="exam" name="exam">
                             <div class="row">
-                                <div class="form-group col-xs-12 col-sm-5 col-md-5 col-lg-5">
+                                <div class="form-group col-xs-12 col-sm-3 col-md-3 col-lg-3">
                                     <label for="exam_class_id"><?php echo $this->lang->line('class'); ?><small class="req"> *</small></label>
                                     <select id="exam_class_id" name="class_id" class="form-control">
                                         <option value=""><?php echo $this->lang->line('select'); ?></option>
@@ -168,16 +167,20 @@
                                         ?>
                                     </select>
                                     <span class="text text-danger" id="class_id_error"></span>
+                                </div>
+                                <div class="form-group col-xs-12 col-sm-3 col-md-3 col-lg-3">
+                                    <label for="exam"><?php echo $this->lang->line('exam'); ?><small class="req"> *</small></label>
+                                    <input type="text" id="exam" name="exam" class="form-control" autocomplete="off">
                                     <span class="text text-danger" id="exam_error"></span>
                                 </div>
-                                <div class="form-group col-xs-12 col-sm-4 col-md-4 col-lg-4">
+                                <div class="form-group col-xs-12 col-sm-3 col-md-3 col-lg-3">
                                     <label for="exam_section_ids"><?php echo $this->lang->line('section'); ?><small class="req"> *</small></label>
                                     <select id="exam_section_ids" name="section_ids[]" class="form-control select2" multiple="multiple" style="width: 100%;">
                                     </select>
                                     <span class="text text-danger" id="section_ids_error"></span>
                                 </div>
                                 <div class="form-group col-xs-12 col-sm-3 col-md-3 col-lg-3">
-                                    <label for="exam"><?php echo $this->lang->line('session') ?><small class="req"> *</small></label>
+                                    <label for="session_id"><?php echo $this->lang->line('session') ?><small class="req"> *</small></label>
                                     <select id="session_id" name="session_id" class="form-control">
                                         <option value=""><?php echo $this->lang->line('select'); ?></option>
                                         <?php
@@ -451,7 +454,7 @@
                             <div class="col-sm-12 col-md-6 col-lg-6">
                                 <div class="form-group">
                                     <label><?php echo $this->lang->line('class'); ?></label><small class="req"> *</small>
-                                    <select id="class_id" name="class_id" class="form-control">
+                                    <select id="allot_class_id" name="class_id" class="form-control">
                                         <option value=""><?php echo $this->lang->line('select'); ?></option>
                                         <?php
                                         foreach ($classlist as $class) {
@@ -471,7 +474,7 @@
                             <div class="col-sm-12 col-md-6 col-lg-6">
                                 <div class="form-group">
                                     <label><?php echo $this->lang->line('section'); ?></label><small class="req"> *</small>
-                                    <select id="section_id" name="section_id" class="form-control">
+                                    <select id="allot_section_id" name="section_id" class="form-control select2">
                                         <option value=""><?php echo $this->lang->line('select'); ?></option>
                                     </select>
                                     <span class="text-danger"><?php echo form_error('section_id'); ?></span>
@@ -582,6 +585,7 @@
         var date_format = '<?php echo $result = strtr($this->customlib->getSchoolDateFormat(), ['d' => 'dd', 'm' => 'mm', 'Y' => 'yyyy', 'M' => 'MM']) ?>';
 
         var date_format_time = '<?php echo $result = strtr($this->customlib->getSchoolDateFormat(), ['d' => 'DD', 'm' => 'MM', 'Y' => 'YYYY', 'M' => 'MMM']) ?>';
+        var defaultExamClassId = <?php echo (int) ($examgroup->class_id ?? 0); ?>;
         var examGroupType = '<?php echo strtolower(trim((string) ($examgroup->exam_type ?? ''))); ?>';
         var isSchoolGradingExamGroup = (
             examGroupType === 'school_grade' ||
@@ -605,7 +609,7 @@
             $('.datetime').datetimepicker();
             $('#examModalButton').click(function() {
                 reset_exm_form();
-                loadAvailableClassesForExam('', []);
+                loadAvailableClassesForExam(defaultExamClassId || '', []);
                 $('#examModal').modal({
                     backdrop: 'static',
                     keyboard: false
@@ -700,11 +704,7 @@
                                 $classSelect.append($('<option></option>').val(cid).text(cls.class).prop('selected', isSel));
                             });
                             if (selectedFound) {
-                                var className = $.trim($classSelect.find('option:selected').text());
-                                $("#formadd input[name=exam]").val(className);
                                 loadExamSectionsByClass(selected_class_id, selected_section_ids || []);
-                            } else if (exam_id === 0) {
-                                $("#formadd input[name=exam]").val('');
                             }
                         }
                     },
@@ -719,16 +719,11 @@
 
             $('#exam_class_id').on('change', function() {
                 $('#class_id_error').html('');
-                $('#exam_error').html('');
                 var class_id = $(this).val();
-                var exam_id = parseInt($("#formadd input[name=exam_id]").val(), 10) || 0;
-                if (class_id) {
-                    var className = $.trim($(this).find('option:selected').text());
-                    $("#formadd input[name=exam]").val(className);
-                } else if (exam_id === 0) {
-                    $("#formadd input[name=exam]").val("");
-                }
                 loadExamSectionsByClass(class_id, []);
+            });
+            $('#formadd input[name=exam]').on('input', function() {
+                $('#exam_error').html('');
             });
             $('#formadd select[name=session_id]').on('change', function() {
                 $('#class_id_error').html('');
@@ -777,7 +772,7 @@
                         $("#formadd input[name=date_from]").val(data.exam.date_from);
                         $("#formadd input[name=exam_id]").val(data.exam.id);
                         $("#formadd input[name=date_to]").val(data.exam.date_to);
-                        var inferredClassId = (data.exam && data.exam.inferred_class_id) ? String(data.exam.inferred_class_id) : "";
+                        var inferredClassId = defaultExamClassId ? String(defaultExamClassId) : ((data.exam && data.exam.inferred_class_id) ? String(data.exam.inferred_class_id) : "");
                         var inferredSections = (data.exam && $.isArray(data.exam.inferred_section_ids)) ? data.exam.inferred_section_ids : [];
                         loadAvailableClassesForExam(inferredClassId, inferredSections);
                         $("#formadd textarea[name=description]").val(data.exam.description);
@@ -1535,9 +1530,64 @@
         });
     </script>
     <script type="text/javascript">
+        function loadAllotSectionsForClass(class_id) {
+            var $sectionSelect = $('#allot_section_id');
+            var $placeholder = $sectionSelect.find('option:first').clone();
+            $sectionSelect.empty().append($placeholder).val('').trigger('change');
+            if (!class_id) {
+                return;
+            }
+            $.ajax({
+                type: 'GET',
+                url: base_url + 'sections/getByClass',
+                data: {'class_id': class_id},
+                dataType: 'json',
+                success: function(sections) {
+                    if ($.isArray(sections)) {
+                        $.each(sections, function(_, section) {
+                            $sectionSelect.append(new Option(section.section, section.section_id));
+                        });
+                        $sectionSelect.trigger('change');
+                    }
+                }
+            });
+        }
+
+        $(document).on('change', '#allot_class_id', function() {
+            loadAllotSectionsForClass($(this).val());
+        });
+
         $(document).on('click', '.assignStudent', function() {
-            var examid = $(this).data('examid');
+            var $button = $(this);
+            var examid = $button.data('examid');
+            var classId = parseInt($button.attr('data-class-id'), 10) || 0;
+            var $classSelect = $('#allot_class_id');
+            var $sectionSelect = $('#allot_section_id');
+
+            if (typeof $classSelect.data('all-class-options') === 'undefined') {
+                $classSelect.data('all-class-options', $classSelect.html());
+            }
+            if ($.fn.select2 && !$sectionSelect.hasClass('select2-hidden-accessible')) {
+                $sectionSelect.select2({
+                    dropdownParent: $('#allotStudentModal'),
+                    placeholder: '<?php echo $this->lang->line('select'); ?>',
+                    allowClear: true,
+                    width: '100%',
+                    minimumResultsForSearch: 0
+                });
+            }
+
+            if (classId) {
+                var $classOption = $classSelect.find('option[value="' + classId + '"]').first().clone();
+                if ($classOption.length) {
+                    $classSelect.empty().append($classOption);
+                }
+            } else {
+                $classSelect.html($classSelect.data('all-class-options'));
+                $classSelect.val('');
+            }
             $('.exam_group_class_batch_exam_id').val(examid);
+            $classSelect.val(classId ? String(classId) : '').trigger('change');
             $('#allotStudentModal').modal('show');
         });
 
@@ -1663,8 +1713,13 @@
         });
 
         $('#allotStudentModal').on('hidden.bs.modal', function() {
-            $('form#allotStudentForm').find('select#class_id').prop("selectedIndex", 0);
-            $('form#allotStudentForm').find('select#section_id').find('option:not(:first)').remove();
+            var $classSelect = $('#allot_class_id');
+            var $sectionSelect = $('#allot_section_id');
+            if (typeof $classSelect.data('all-class-options') !== 'undefined') {
+                $classSelect.html($classSelect.data('all-class-options'));
+            }
+            $classSelect.val('').trigger('change');
+            $sectionSelect.empty().append(new Option('<?php echo $this->lang->line('select'); ?>', '')).val('').trigger('change');
             $('#allotStudentModal').find('div.studentAllotForm').html("");
             $("span[id$='_error']").html("");
         });

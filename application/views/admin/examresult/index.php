@@ -34,7 +34,7 @@
                                             <?php
                                             foreach ($examgrouplist as $ex_group_key => $ex_group_value) {
                                             ?>
-                                                <option value="<?php echo $ex_group_value->id ?>" <?php
+                                                <option value="<?php echo $ex_group_value->id ?>" data-class-id="<?php echo (int) ($ex_group_value->class_id ?? 0); ?>" data-class-name="<?php echo htmlspecialchars((string) $ex_group_value->name, ENT_QUOTES, 'UTF-8'); ?>" <?php
                                                                                                     if (set_value('exam_group_id') == $ex_group_value->id) {
                                                                                                         echo "selected=selected";
                                                                                                     }
@@ -47,7 +47,6 @@
                                     </div>
                                 </div>
                                 <!--./col-md-3-->
-                                <input type="hidden" id="exam_id" name="exam_id" value="<?php echo htmlspecialchars((string) (set_value('exam_id') ?: ($exam_id ?? '')), ENT_QUOTES, 'UTF-8'); ?>">
                                 <div class="col-sm-6 col-lg-3 col-md-4">
                                     <div class="form-group">
                                         <label><?php echo $this->lang->line('session'); ?></label><small class="req"> *</small>
@@ -57,7 +56,7 @@
                                             foreach ($sessionlist as $session) {
                                             ?>
                                                 <option value="<?php echo $session['id'] ?>" <?php
-                                                                                                if (set_value('session_id') == $session['id']) {
+                                                                                                if ((string) (set_value('session_id') !== '' ? set_value('session_id') : ($current_session ?? '')) === (string) $session['id']) {
                                                                                                     echo "selected=selected";
                                                                                                 }
                                                                                                 ?>><?php echo $session['session'] ?></option>
@@ -72,10 +71,22 @@
                                 <div class="col-sm-6 col-lg-3 col-md-6">
                                     <div class="form-group">
                                         <label><?php echo $this->lang->line('class'); ?></label><small class="req"> *</small>
-                                        <select id="class_id" name="class_id" class="form-control">
+                                        <select id="class_id" class="form-control" disabled="disabled">
+                                            <option value=""><?php echo $this->lang->line('select'); ?></option>
+                                            <?php foreach ($classlist as $class) { ?>
+                                                <option value="<?php echo (int) $class['id']; ?>"><?php echo htmlspecialchars((string) $class['class'], ENT_QUOTES, 'UTF-8'); ?></option>
+                                            <?php } ?>
+                                        </select>
+                                        <input type="hidden" id="class_id_submit" name="class_id" value="<?php echo htmlspecialchars((string) set_value('class_id'), ENT_QUOTES, 'UTF-8'); ?>">
+                                        <span class="text-danger"><?php echo form_error('class_id'); ?></span>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3 col-md-6">
+                                    <div class="form-group">
+                                        <label><?php echo $this->lang->line('exam'); ?></label><small class="req"> *</small>
+                                        <select id="exam_id" name="exam_id" class="form-control">
                                             <option value=""><?php echo $this->lang->line('select'); ?></option>
                                         </select>
-                                        <span class="text-danger"><?php echo form_error('class_id'); ?></span>
                                         <span class="text-danger"><?php echo form_error('exam_id'); ?></span>
                                     </div>
                                 </div>
@@ -478,87 +489,39 @@ function findGradePoints($exam_grades, $percentage)
 
     var activeExamGroupId = '<?php echo htmlspecialchars((string) (set_value('exam_group_id') ?: ($exam_group_id ?? '')), ENT_QUOTES, 'UTF-8'); ?>';
     var activeExamId      = '<?php echo htmlspecialchars((string) (set_value('exam_id') ?: ($exam_id ?? '')), ENT_QUOTES, 'UTF-8'); ?>';
-    var activeSessionId   = '<?php echo htmlspecialchars((string) (set_value('session_id') ?: ''), ENT_QUOTES, 'UTF-8'); ?>';
+    var activeSessionId   = '<?php echo htmlspecialchars((string) (set_value('session_id') ?: ($current_session ?? '')), ENT_QUOTES, 'UTF-8'); ?>';
     var activeClassId     = '<?php echo htmlspecialchars((string) (set_value('class_id') ?: ''), ENT_QUOTES, 'UTF-8'); ?>';
     var activeSectionId   = '<?php echo htmlspecialchars((string) (set_value('section_id') ?: ''), ENT_QUOTES, 'UTF-8'); ?>';
 
-    var allClassesList = <?php echo json_encode(array_values(array_map(function ($c) {
-        return array('id' => (string) $c['id'], 'class' => (string) $c['class']);
-    }, $classlist))); ?>;
-    var groupExamsList = [];
+    function selectClassForExamGroup() {
+        var $groupOption = $('#exam_group_id option:selected');
+        var classId = String($groupOption.data('class-id') || '');
+        var className = String($groupOption.data('class-name') || '').trim().toLowerCase();
+        var $classSelect = $('#class_id');
 
-    function normalizeExamClassName(name) {
-        return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+        if (!classId && className) {
+            $classSelect.find('option').each(function() {
+                if ($(this).val() !== '' && $.trim($(this).text()).toLowerCase() === className) {
+                    classId = String($(this).val());
+                    return false;
+                }
+            });
+        }
+
+        $classSelect.val(classId).prop('disabled', true);
+        $('#class_id_submit').val(classId);
+        activeClassId = classId;
+        return classId;
     }
 
-    function rebuildFilteredClassDropdown(preserveClassId, preserveExamId) {
-        var $classSelect   = $('#class_id');
-        var selectedSess   = String($('#session_id').val() || '');
-        var defaultOptHtml = '<option value=""><?php echo $this->lang->line('select'); ?></option>';
-        $classSelect.html(defaultOptHtml);
-
-        if (!groupExamsList || groupExamsList.length === 0) {
-            activeClassId   = '';
-            activeExamId    = '';
-            activeSectionId = '';
-            $('#exam_id').val('');
-            $('#section_id').html(defaultOptHtml);
-            return;
-        }
-
-        var classMap = {};
-        $.each(allClassesList, function(_, cls) {
-            var norm = normalizeExamClassName(cls.class);
-            if (norm !== '' && !classMap[norm]) {
-                classMap[norm] = cls;
-            }
+    function populateExamDropdown(exams, selectedExamId) {
+        var $examSelect = $('#exam_id');
+        $examSelect.empty().append(new Option('<?php echo $this->lang->line('select'); ?>', ''));
+        $.each(exams || [], function(_, exam) {
+            $examSelect.append(new Option(exam.exam, exam.id, false, String(selectedExamId || '') === String(exam.id)));
         });
-
-        var addedClassIds  = {};
-        var unmatchedExams = [];
-        var matchedExamMap = {};
-
-        $.each(groupExamsList, function(_, ex) {
-            var exSess = String(ex.session_id || '');
-            if (selectedSess !== '' && exSess !== selectedSess) {
-                return;
-            }
-            var normExam = normalizeExamClassName(ex.exam);
-            var matchedCls = classMap[normExam];
-            if (!matchedCls) {
-                unmatchedExams.push({ id: ex.id, exam: ex.exam, session_id: ex.session_id });
-                return;
-            }
-            if (!addedClassIds[matchedCls.id]) {
-                addedClassIds[matchedCls.id] = true;
-                matchedExamMap[matchedCls.id] = String(ex.id);
-                var $opt = $('<option>', {
-                    value: matchedCls.id,
-                    text: matchedCls.class
-                }).attr('data-exam-id', String(ex.id));
-                $classSelect.append($opt);
-            }
-        });
-
-        if (unmatchedExams.length > 0 && window.console && console.warn) {
-            console.warn('Unmatched exam records (exam name does not match classes.class):', unmatchedExams);
-        }
-
-        var targetClassId = String(preserveClassId || '');
-        if (targetClassId !== '' && matchedExamMap[targetClassId]) {
-            $classSelect.val(targetClassId);
-            var resolvedExamId = matchedExamMap[targetClassId];
-            $('#exam_id').val(resolvedExamId);
-            activeClassId = targetClassId;
-            activeExamId  = resolvedExamId;
-        } else {
-            $classSelect.val('');
-            $('#exam_id').val('');
-            activeClassId   = '';
-            activeExamId    = '';
-            activeSectionId = '';
-            $('#section_id').html(defaultOptHtml);
-        }
+        $examSelect.val(String(selectedExamId || ''));
+        activeExamId = String($examSelect.val() || '');
     }
 
     function initResultDataTable() {
@@ -589,10 +552,11 @@ function findGradePoints($exam_grades, $percentage)
             $('#exam_group_id').trigger('change.select2');
         }
         if (activeExamGroupId !== '') {
-            getExamByExamgroup(activeExamGroupId, activeExamId, activeClassId, activeSectionId);
+            getExamByExamgroup(activeExamGroupId, activeExamId, activeSectionId);
         } else {
-            groupExamsList = [];
-            rebuildFilteredClassDropdown('', '');
+            selectClassForExamGroup();
+            populateExamDropdown([], '');
+            $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
         }
     }
 
@@ -613,45 +577,39 @@ function findGradePoints($exam_grades, $percentage)
     $(document).on('change', '#exam_group_id', function() {
         var groupVal = $(this).val() || '';
         activeExamGroupId = groupVal;
-        groupExamsList    = [];
         activeClassId     = '';
         activeExamId      = '';
         activeSectionId   = '';
-        $('#exam_id').val('');
-        $('#class_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
+        selectClassForExamGroup();
+        populateExamDropdown([], '');
         $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
         if (groupVal !== '') {
-            getExamByExamgroup(groupVal, '', '', '');
+            getExamByExamgroup(groupVal, '', '');
         }
     });
 
     $(document).on('change', '#session_id', function() {
         activeSessionId = String($(this).val() || '');
-        var prevClassId = $('#class_id').val() || '';
         var prevSecId   = $('#section_id').val() || '';
-        rebuildFilteredClassDropdown(prevClassId, $('#exam_id').val() || '');
-        var newClassId  = $('#class_id').val() || '';
-        if (newClassId !== '' && newClassId === prevClassId) {
-            getSectionByClass(newClassId, prevSecId);
+        var classId = String($('#class_id').val() || '');
+        if (classId !== '') {
+            getSectionByClass(classId, prevSecId);
         }
     });
 
     $(document).on('change', '#class_id', function() {
         var classVal = $(this).val() || '';
         activeClassId = String(classVal);
+        $('#class_id_submit').val(activeClassId);
         activeSectionId = '';
         $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
-
-        var matchedExamId = '';
-        if (classVal !== '') {
-            matchedExamId = String($(this).find('option:selected').attr('data-exam-id') || '');
-        }
-        $('#exam_id').val(matchedExamId);
-        activeExamId = matchedExamId;
-
         if (classVal !== '') {
             getSectionByClass(classVal, '');
         }
+    });
+
+    $(document).on('change', '#exam_id', function() {
+        activeExamId = String($(this).val() || '');
     });
 
     $(document).on('change', '#section_id', function() {
@@ -904,31 +862,43 @@ function findGradePoints($exam_grades, $percentage)
         }
     }
 
-    function getExamByExamgroup(exam_group_id, exam_id, preserveClassId, preserveSectionId) {
-        if (exam_group_id !== "" && exam_group_id !== null && exam_group_id !== undefined) {
-            var base_url = '<?php echo base_url() ?>';
-            $.ajax({
-                type: "POST",
-                url: base_url + "admin/examgroup/getExamByExamgroup",
-                data: {
-                    'exam_group_id': exam_group_id
-                },
-                dataType: "json",
-                beforeSend: function() {
-                    $('#class_id').addClass('dropdownloading');
-                },
-                success: function(data) {
-                    groupExamsList = $.isArray(data) ? data : [];
-                    rebuildFilteredClassDropdown(preserveClassId || '', exam_id || '');
-                    var resolvedClassId = String($('#class_id').val() || '');
-                    if (resolvedClassId !== '') {
-                        getSectionByClass(resolvedClassId, preserveSectionId || '');
-                    }
-                },
-                complete: function() {
-                    $('#class_id').removeClass('dropdownloading');
-                }
-            });
+    function getExamByExamgroup(exam_group_id, exam_id, preserveSectionId) {
+        var $examSelect = $('#exam_id');
+        if (exam_group_id === '' || exam_group_id === null || exam_group_id === undefined) {
+            selectClassForExamGroup();
+            populateExamDropdown([], '');
+            return;
         }
+
+        var base_url = '<?php echo base_url() ?>';
+        $.ajax({
+            type: 'POST',
+            url: base_url + 'admin/examgroup/getExamByExamgroup',
+            data: {
+                'exam_group_id': exam_group_id,
+                'include_all': '1'
+            },
+            dataType: 'json',
+            beforeSend: function() {
+                $('#class_id, #exam_id').addClass('dropdownloading');
+            },
+            success: function(data) {
+                var classId = selectClassForExamGroup();
+                populateExamDropdown($.isArray(data) ? data : [], exam_id || '');
+                if (classId !== '') {
+                    getSectionByClass(classId, preserveSectionId || '');
+                } else {
+                    $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
+                }
+            },
+            error: function() {
+                selectClassForExamGroup();
+                populateExamDropdown([], '');
+                $('#section_id').html('<option value=""><?php echo $this->lang->line('select'); ?></option>');
+            },
+            complete: function() {
+                $('#class_id, #exam_id').removeClass('dropdownloading');
+            }
+        });
     }
 </script>

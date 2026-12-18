@@ -192,6 +192,7 @@ class Examresult extends Admin_Controller
         $data['classlist']             = $class;
         $session                       = $this->session_model->get();
         $data['sessionlist']           = $session;
+        $data['current_session']      = $this->setting_model->getCurrentSession();
         $data['get_active_admitcard']  = $this->admitcard_model->get_active_admitcard();
 
         $this->form_validation->set_rules('class_id', $this->lang->line('class'), 'trim|required|xss_clean');
@@ -714,6 +715,7 @@ class Examresult extends Admin_Controller
         $data['classlist']     = $class;
         $session               = $this->session_model->get();
         $data['sessionlist']   = $session;
+        $data['current_session'] = $this->setting_model->getCurrentSession();
 
         $this->form_validation->set_rules('class_id', $this->lang->line('class'), 'trim|required|xss_clean');
         $this->form_validation->set_rules('section_id', $this->lang->line('section'), 'trim|required|xss_clean');

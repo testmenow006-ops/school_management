@@ -68,12 +68,15 @@ foreach ($examList as $exam_key => $exam_value) {
             <?php
 
             if ($this->rbac->hasPrivilege('exam_assign_view_student', 'can_view')) {
+                $assigned_class_id = !empty($exam_value->class_id)
+                    ? (int) $exam_value->class_id
+                    : (!empty($examgroup->class_id) ? (int) $examgroup->class_id : 0);
 
                 ?>
 
                 <button type="button" data-toggle="tooltip"
 
-                        title = "<?php echo $this->lang->line('assign_view_student'); ?>" class="btn btn-primary btn-xs assignStudent"  id="load" data-examid="<?php echo $exam_value->id; ?>" ><i class="fa fa-tag"></i>
+                        title = "<?php echo $this->lang->line('assign_view_student'); ?>" class="btn btn-primary btn-xs assignStudent"  id="load" data-examid="<?php echo $exam_value->id; ?>" data-class-id="<?php echo $assigned_class_id; ?>"><i class="fa fa-tag"></i>
 
                     </button>
 

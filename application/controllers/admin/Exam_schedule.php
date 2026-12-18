@@ -27,21 +27,28 @@ class Exam_schedule extends Admin_Controller
         $this->session->set_userdata('sub_menu', 'Examinations/Examschedule');
         $examgroup_result      = $this->examgroup_model->get();
         $data['examgrouplist'] = $examgroup_result;
+        $data['classlist']     = $this->class_model->get();
 
-        $this->form_validation->set_rules('exam_group_id', $this->lang->line('exam_group'), 'trim|required|xss_clean');
-        $this->form_validation->set_rules('exam_id', $this->lang->line('exam'), 'trim|required|xss_clean');
+        $this->form_validation->set_rules('exam_group_id', $this->lang->line('exam_group'), 'trim|required|integer|xss_clean');
+        $this->form_validation->set_rules('exam_id', $this->lang->line('exam'), 'trim|required|integer|xss_clean');
         if ($this->form_validation->run() == false) {
 
         } else {
 
-            $id                      = $_POST['exam_id'];
-            $data['examgroupDetail'] = $this->examgroup_model->getExamByID($id);
-            $data['exam_subjects']   = $this->batchsubject_model->getExamSubjects($id);
-            $class                   = $this->class_model->get();
-            $data['classlist']       = $class;
-            $session                 = $this->session_model->get();
-            $data['sessionlist']     = $session;
-            $data['current_session'] = $this->sch_current_session;
+            $group_id = (int) $this->input->post('exam_group_id');
+            $exam_id  = (int) $this->input->post('exam_id');
+            $exam_row = $this->db
+                ->where('id', $exam_id)
+                ->where('exam_group_id', $group_id)
+                ->get('exam_group_class_batch_exams')
+                ->row();
+
+            if (empty($exam_row)) {
+                $data['schedule_selection_error'] = 'Select an exam from the selected exam group.';
+            } else {
+                $data['examgroupDetail'] = $this->examgroup_model->getExamByID($exam_id);
+                $data['exam_subjects']   = $this->batchsubject_model->getExamSubjects($exam_id);
+            }
         }
 
         $this->load->view('layout/header', $data);

@@ -2661,7 +2661,7 @@ $lang['net_salary'] = "Net Salary";
 
 $lang['net_salary_should_not_be_empty'] = "Net Salary Should Not Be Empty";	
 
-$lang['new_exam'] = "Assign to Class";	
+$lang['new_exam'] = "Add New Exam";	
 
 $lang['new_password'] = "New Password";	
 
